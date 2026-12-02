@@ -273,6 +273,22 @@ function Catalogo({
 
 function Detalle({ go, slug }: { go: (s: Screen) => void; slug: string }) {
   const course = useAsync(() => api.course(slug), [slug])
+  const [opening, setOpening] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  /** Ya inscripto: lo marca como "curso actual" (la API es idempotente) y entra a cursar */
+  const continueCourse = async () => {
+    setOpening(true)
+    setError(null)
+    try {
+      await api.enroll(slug, true)
+      go("cursado")
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No pudimos abrir el curso")
+      setOpening(false)
+    }
+  }
+
   return (
     <Shell active="cursos" go={go}>
       <Loaded result={course} page>
@@ -309,10 +325,26 @@ function Detalle({ go, slug }: { go: (s: Screen) => void; slug: string }) {
                   <strong>Modalidad:</strong> {c.modality}
                 </p>
               </div>
+              {c.enrolled && (
+                <p className="form-success" role="status">
+                  Ya estás inscripto en este curso.
+                </p>
+              )}
+              {error && (
+                <p className="form-error" role="alert">
+                  {error}
+                </p>
+              )}
               <div className="actions">
-                <Button kind="coral" onClick={() => go("inscripcion")}>
-                  Me inscribo
-                </Button>
+                {c.enrolled ? (
+                  <Button kind="coral" onClick={continueCourse} disabled={opening}>
+                    {opening ? "Abriendo…" : "Continuar curso"}
+                  </Button>
+                ) : (
+                  <Button kind="coral" onClick={() => go("inscripcion")}>
+                    Me inscribo
+                  </Button>
+                )}
                 <Button kind="secondary" onClick={() => go("catalogo")}>
                   Volver al catálogo
                 </Button>
