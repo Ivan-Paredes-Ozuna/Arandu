@@ -572,17 +572,26 @@ function CourseCompleted({ go }: { go: (s: Screen) => void }) {
 
 function Cursado({ go }: { go: (s: Screen) => void }) {
   const enrollment = useAsync(() => api.currentEnrollment())
+  /** Inscripción devuelta por la API al guardar: evita volver a pedirla y que parpadee la pantalla */
+  const [fresh, setFresh] = useState<EnrollmentDTO | null>(null)
+  /** Actividad elegida en el menú (para repasar una ya vista); null = la que toca ahora */
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [justDone, setJustDone] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const markDone = async (activityId: string) => {
+  const markDone = async (activityId: string, title: string) => {
     setSaving(true)
     setError(null)
     try {
-      await api.setActivityProgress(activityId, 100)
-      go("progreso")
+      const updated = await api.setActivityProgress(activityId, 100)
+      setFresh(updated)
+      setSelectedId(null) // pasa a la siguiente actividad pendiente
+      setJustDone(title)
+      window.scrollTo({ top: 0 })
     } catch (e) {
       setError(e instanceof Error ? e.message : "No pudimos guardar tu avance")
+    } finally {
       setSaving(false)
     }
   }
@@ -590,9 +599,21 @@ function Cursado({ go }: { go: (s: Screen) => void }) {
   return (
     <Shell active="progreso" go={go}>
       <Loaded result={enrollment} page notFound={noEnrollment(go)}>
-        {(e) => {
-          const activity = e.nextActivity
-          if (!activity) return <CourseCompleted go={go} />
+        {(loaded) => {
+          const e = fresh ?? loaded
+          const next = e.nextActivity
+          if (!next) return <CourseCompleted go={go} />
+
+          // Las actividades se habilitan en orden: las vistas y la que toca ahora.
+          const ordered = e.units.flatMap((u) => u.activities)
+          const nextIndex = ordered.findIndex((a) => a.id === next.id)
+          const unlocked = (id: string) => {
+            const index = ordered.findIndex((a) => a.id === id)
+            return ordered[index].progressPercent === 100 || index <= nextIndex
+          }
+          const selected = selectedId ? ordered.find((a) => a.id === selectedId) : undefined
+          const activity = selected && unlocked(selected.id) ? selected : next
+          const reviewing = activity.progressPercent === 100
           const elapsed = activity.durationMin * 60 * (activity.progressPercent / 100)
           return (
             <div className="course-layout">
@@ -607,14 +628,41 @@ function Cursado({ go }: { go: (s: Screen) => void }) {
                 </div>
                 <div className="course-unit-list">
                   {e.units.map((unit) => {
-                    const current = unit.position === activity.unitPosition
+                    const currentUnit = unit.position === activity.unitPosition
                     return (
-                      <div
-                        className={`course-unit${current ? " course-unit-active" : ""}`}
-                        key={unit.position}
-                      >
-                        {unit.position}. {unit.title}
-                        {current ? " ← ahora" : ""}
+                      <div className="course-unit-group" key={unit.position}>
+                        <div className={`course-unit${currentUnit ? " course-unit-active" : ""}`}>
+                          {unit.position}. {unit.title}
+                        </div>
+                        <ul className="course-activities">
+                          {unit.activities.map((a) => {
+                            const done = a.progressPercent === 100
+                            const locked = !unlocked(a.id)
+                            const current = a.id === activity.id
+                            const state = done ? "done" : locked ? "locked" : "open"
+                            return (
+                              <li key={a.id}>
+                                <button
+                                  type="button"
+                                  className={`course-activity ${state}${current ? " current" : ""}`}
+                                  disabled={locked}
+                                  aria-current={current ? "step" : undefined}
+                                  title={locked ? "Se habilita al terminar la actividad anterior" : undefined}
+                                  onClick={() => {
+                                    setSelectedId(a.id)
+                                    setJustDone(null)
+                                  }}
+                                >
+                                  <span className="course-activity-mark" aria-hidden="true">
+                                    {done ? "✓" : current ? "▶" : locked ? "·" : "○"}
+                                  </span>
+                                  <span className="course-activity-title">{a.title}</span>
+                                  <small>{a.durationMin} min</small>
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
                       </div>
                     )
                   })}
@@ -641,18 +689,36 @@ function Cursado({ go }: { go: (s: Screen) => void }) {
                   <ProgressBar value={activity.progressPercent} teal />
                   <span className="course-time-left">
                     <CourseSprite kind="clock" />
-                    Te faltan {minutesLeft(activity.durationMin, activity.progressPercent)} min aprox.
+                    {reviewing
+                      ? "Ya completaste esta actividad"
+                      : `Te faltan ${minutesLeft(activity.durationMin, activity.progressPercent)} min aprox.`}
                   </span>
                 </div>
+                {justDone && (
+                  <p className="form-success" role="status">
+                    Marcaste «{justDone}» como vista. Ya se habilitó la siguiente actividad.
+                  </p>
+                )}
                 {error && (
                   <p className="form-error" role="alert">
                     {error}
                   </p>
                 )}
                 <div className="course-actions">
-                  <Button onClick={() => markDone(activity.id)} disabled={saving}>
-                    {saving ? "Guardando…" : "✓ Marcar como vista"}
-                  </Button>
+                  {reviewing ? (
+                    <Button
+                      onClick={() => {
+                        setSelectedId(null)
+                        setJustDone(null)
+                      }}
+                    >
+                      Seguir con la siguiente
+                    </Button>
+                  ) : (
+                    <Button onClick={() => markDone(activity.id, activity.title)} disabled={saving}>
+                      {saving ? "Guardando…" : "✓ Marcar como vista"}
+                    </Button>
+                  )}
                   <Button kind="secondary" onClick={() => go("progreso")}>
                     <CourseSprite kind="progress" />
                     Volver a Mi progreso
@@ -679,7 +745,8 @@ function MiProgreso({ go }: { go: (s: Screen) => void }) {
         {(e) => {
           const last = e.lastActivity
           const next = e.nextActivity
-          const idle = daysSince(last?.lastActivityAt ?? null) >= 3
+          // Sin actividad previa (inscripción nueva) no hay nada que "retomar"
+          const idle = last?.lastActivityAt != null && daysSince(last.lastActivityAt) >= 3
           return (
             <main className="page progress-page">
               <section className="progress-main">
