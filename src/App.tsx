@@ -871,8 +871,10 @@ function MiProgreso({ go }: { go: (s: Screen) => void }) {
 /* Organizar la semana y plan                                          */
 /* ------------------------------------------------------------------ */
 
-const TIME_STEPS = [0, 10, 15, 20, 30, 45, 60]
-const nextStep = (minutes: number) => TIME_STEPS.find((step) => step > minutes) ?? 0
+/** Minutos que suman o restan los botones + y −; el máximo por día coincide con el de la base (0–480) */
+const MINUTES_STEP = 5
+const MAX_MINUTES = 480
+const clampMinutes = (n: number) => Math.min(MAX_MINUTES, Math.max(0, n))
 
 function OrganizarSemana({ go }: { go: (s: Screen) => void }) {
   const availability = useAsync(() => api.availability())
@@ -905,9 +907,9 @@ function WeekPlanner({
   const [error, setError] = useState<string | null>(null)
   const total = days.reduce((sum, d) => sum + d.minutes, 0)
 
-  const cycle = (dayOfWeek: number) =>
+  const setMinutes = (dayOfWeek: number, minutes: number) =>
     setDays((current) =>
-      current.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, minutes: nextStep(d.minutes) } : d)),
+      current.map((d) => (d.dayOfWeek === dayOfWeek ? { ...d, minutes: clampMinutes(minutes) } : d)),
     )
 
   const adapt = async () => {
@@ -932,26 +934,56 @@ function WeekPlanner({
         <h1>¿Cuánto tiempo podés estudiar esta semana?</h1>
         <p className="lead">
           Indicá bloques cortos y fragmentados. No hace falta una hora
-          seguida: 10–20 minutos también cuentan. Tocá cada bloque para
-          cambiar el tiempo.
+          seguida: 10–20 minutos también cuentan. Escribí los minutos de cada
+          día o usá los botones + y − para ajustarlos.
         </p>
       </div>
       <div className="day-list">
-        {days.map((day) => (
-          <div className="day-row" key={day.dayOfWeek}>
-            <span>
-              <strong>{DAY_NAMES[day.dayOfWeek - 1]}</strong>
-              <small>{day.note}</small>
-            </span>
-            <button
-              className={`time-chip${day.minutes === 0 ? " empty" : ""}`}
-              onClick={() => cycle(day.dayOfWeek)}
-              aria-label={`${DAY_NAMES[day.dayOfWeek - 1]}: ${day.minutes} minutos. Tocá para cambiar`}
-            >
-              {day.minutes === 0 ? "—" : `${day.minutes} min`}
-            </button>
-          </div>
-        ))}
+        {days.map((day) => {
+          const name = DAY_NAMES[day.dayOfWeek - 1]
+          return (
+            <div className="day-row" key={day.dayOfWeek}>
+              <span>
+                <strong>{name}</strong>
+                <small>{day.note}</small>
+              </span>
+              <div className={`minutes-stepper${day.minutes === 0 ? " empty" : ""}`}>
+                <button
+                  type="button"
+                  onClick={() => setMinutes(day.dayOfWeek, day.minutes - MINUTES_STEP)}
+                  disabled={day.minutes <= 0}
+                  aria-label={`${name}: restar ${MINUTES_STEP} minutos`}
+                >
+                  −
+                </button>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="0"
+                  value={day.minutes === 0 ? "" : String(day.minutes)}
+                  onChange={(event) =>
+                    setMinutes(
+                      day.dayOfWeek,
+                      Number.parseInt(event.target.value.replace(/\D/g, "").slice(0, 3), 10) || 0,
+                    )
+                  }
+                  onFocus={(event) => event.target.select()}
+                  aria-label={`${name}: minutos de estudio`}
+                />
+                <span aria-hidden="true">min</span>
+                <button
+                  type="button"
+                  onClick={() => setMinutes(day.dayOfWeek, day.minutes + MINUTES_STEP)}
+                  disabled={day.minutes >= MAX_MINUTES}
+                  aria-label={`${name}: sumar ${MINUTES_STEP} minutos`}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          )
+        })}
       </div>
       <div className="week-total">
         <span>Total declarado esta semana</span>

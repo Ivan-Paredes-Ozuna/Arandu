@@ -521,9 +521,15 @@ h1 { font: 700 26px/31px 'Inter:Bold'; letter-spacing: -0.56px; }
 .day-row > span { display: flex; flex-direction: column; gap: 2px; }
 .day-row strong { font: 600 14px/20px 'Inter:Semi Bold'; }
 .day-row small { color: #6b7280; font-size: 11px; line-height: 15px; }
-.day-row > .time-chip { width: 120px; height: 36px; display: grid; place-items: center; border: 1.18px solid #e5e7eb; border-radius: 999px; color: #5b3ddb; background: #f3eefa; font: 600 13px 'Inter:Semi Bold'; cursor: pointer; transition: filter 120ms ease; }
-.day-row > .time-chip:hover { filter: brightness(.97); }
-.day-row > .time-chip.empty { color: #9ca3af; background: #f8f9fa; font-family: 'Inter:Medium'; }
+.minutes-stepper { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px; border: 1.18px solid #e5e7eb; border-radius: 999px; color: #5b3ddb; background: #f3eefa; transition: border-color 120ms ease; }
+.minutes-stepper:focus-within { border-color: #5b3ddb; }
+.minutes-stepper.empty { color: #9ca3af; background: #f8f9fa; }
+.minutes-stepper button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 50%; color: inherit; background: transparent; font: 600 18px/1 'Inter:Semi Bold'; cursor: pointer; transition: background 120ms ease; }
+.minutes-stepper button:hover:not(:disabled) { background: rgb(91 61 219 / 12%); }
+.minutes-stepper button:disabled { opacity: .35; cursor: not-allowed; }
+.minutes-stepper input { width: 40px; border: 0; outline: 0; text-align: right; color: inherit; background: transparent; font: 600 13px 'Inter:Semi Bold'; }
+.minutes-stepper input::placeholder { color: #9ca3af; }
+.minutes-stepper span { margin-right: 4px; font: 500 12px 'Inter:Medium'; }
 .week-total { display: flex; align-items: center; justify-content: space-between; padding: 12px; border: 1.18px solid #e5e7eb; border-radius: 14px; background: #f3eefa; box-shadow: 0 2px 2.5px rgb(51 46 77 / 4%); font-size: 13px; }
 .week-total span { color: #6b7280; }
 .week-total strong { color: #5b3ddb; font: 700 14px 'Inter:Bold'; }
