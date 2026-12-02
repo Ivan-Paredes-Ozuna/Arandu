@@ -1,0 +1,10 @@
+{
+  "description": "Explorá cursos, inscribite y seguí tu progreso con herramientas para organizar tu semana y pedir ayuda, todo en una experiencia de aprendizaje en español.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
