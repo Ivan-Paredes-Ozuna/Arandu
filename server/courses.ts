@@ -15,13 +15,12 @@ interface CourseRow {
   rating: number
   students_count: number
   topics: string[]
-  is_featured: boolean
 }
 
 const SUMMARY_COLUMNS =
-  "id, slug, subject, title, level, duration_weeks, summary, description, modality, rating, students_count, topics, is_featured"
+  "id, slug, subject, title, level, duration_weeks, summary, description, modality, rating, students_count, topics"
 
-const toSummary = (row: CourseRow): CourseSummaryDTO => ({
+const toSummary = (row: CourseRow, enrolled: boolean): CourseSummaryDTO => ({
   id: row.id,
   slug: row.slug,
   subject: row.subject,
@@ -31,14 +30,18 @@ const toSummary = (row: CourseRow): CourseSummaryDTO => ({
   summary: row.summary,
   rating: Number(row.rating),
   studentsCount: row.students_count,
-  isFeatured: row.is_featured,
+  enrolled,
 })
 
-export async function listCourses(): Promise<CourseSummaryDTO[]> {
-  const rows = must(
-    await db().from("courses").select(SUMMARY_COLUMNS).order("sort_order").order("title"),
-  ) as CourseRow[]
-  return rows.map(toSummary)
+export async function listCourses(student: StudentDTO): Promise<CourseSummaryDTO[]> {
+  const [rows, enrollments] = await Promise.all([
+    db().from("courses").select(SUMMARY_COLUMNS).order("sort_order").order("title"),
+    db().from("enrollments").select("course_id").eq("student_id", student.id),
+  ])
+  const enrolledIds = new Set(
+    (must(enrollments) as { course_id: string }[]).map((e) => e.course_id),
+  )
+  return (must(rows) as CourseRow[]).map((row) => toSummary(row, enrolledIds.has(row.id)))
 }
 
 export async function getCourse(student: StudentDTO, slug: string): Promise<CourseDetailDTO> {
@@ -62,13 +65,12 @@ export async function getCourse(student: StudentDTO, slug: string): Promise<Cour
   ])
 
   return {
-    ...toSummary(course),
+    ...toSummary(course, must(enrollment) !== null),
     description: course.description,
     modality: course.modality,
     topics: course.topics,
     units: (
       must(units) as { position: number; title: string; short_title: string }[]
     ).map((u) => ({ position: u.position, title: u.title, shortTitle: u.short_title })),
-    enrolled: must(enrollment) !== null,
   }
 }

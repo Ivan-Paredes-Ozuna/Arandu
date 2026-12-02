@@ -19,7 +19,8 @@ export interface CourseSummaryDTO {
   summary: string
   rating: number
   studentsCount: number
-  isFeatured: boolean
+  /** true si el estudiante que consulta ya está inscripto en el curso */
+  enrolled: boolean
 }
 
 export interface CourseDetailDTO extends CourseSummaryDTO {
@@ -27,7 +28,6 @@ export interface CourseDetailDTO extends CourseSummaryDTO {
   modality: string
   topics: string[]
   units: { position: number; title: string; shortTitle: string }[]
-  enrolled: boolean
 }
 
 export interface ActivityProgressDTO {

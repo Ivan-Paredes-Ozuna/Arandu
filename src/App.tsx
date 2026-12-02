@@ -250,10 +250,10 @@ function Catalogo({
           {(list) => (
             <div className="course-grid">
               {list.map((course) => {
-                const featured = course.isFeatured ? "featured" : ""
+                const state = course.enrolled ? "enrolled" : ""
                 return (
-                  <article className={`course-card ${featured}`} key={course.id}>
-                    <div className={`course-cover ${featured}`}>{course.subject}</div>
+                  <article className={`course-card ${state}`} key={course.id}>
+                    <div className={`course-cover ${state}`}>{course.subject}</div>
                     <h2>{course.title}</h2>
                     <p>{course.summary}</p>
                     <div className="course-footer">

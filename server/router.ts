@@ -54,7 +54,7 @@ const routes: Route[] = [
   {
     method: "GET",
     pattern: "/api/courses",
-    handler: async () => ok({ courses: await listCourses() }),
+    handler: async (_req, _params, student) => ok({ courses: await listCourses(student) }),
   },
   {
     method: "GET",
